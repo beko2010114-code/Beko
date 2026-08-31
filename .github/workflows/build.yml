@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -20,7 +22,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Maktab Islami project
+      - name: Verify ZIP file
         run: |
           set -e
 
@@ -32,11 +34,20 @@ jobs:
             exit 1
           fi
 
-          echo "Using:"
-          echo "$ZIP_FILE"
+          echo "ZIP file:"
+          ls -lh "$ZIP_FILE"
 
-          echo "Testing ZIP..."
+          echo "Checking file type:"
+          file "$ZIP_FILE"
+
+          echo "Testing ZIP archive:"
           unzip -t "$ZIP_FILE"
+
+      - name: Extract project ZIP
+        run: |
+          set -e
+
+          ZIP_FILE="./Maktab-Islami-5.3-FINAL-AUDITED (1).zip"
 
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
@@ -50,19 +61,24 @@ jobs:
           PROJECT_DIR=$(find project -type f -name "gradlew" | head -n 1 | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: gradlew was not found."
+            echo "ERROR: gradlew was not found inside the ZIP."
+            echo "The ZIP may not contain a complete Android project."
             exit 1
           fi
 
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
+
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Android project: $PROJECT_DIR"
 
       - name: Make Gradle executable
-        run: chmod +x "$PROJECT_DIR/gradlew"
+        run: |
+          chmod +x "$PROJECT_DIR/gradlew"
 
       - name: Build Debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: ./gradlew assembleDebug --stacktrace
+        run: |
+          ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
