@@ -23,7 +23,6 @@ jobs:
       - name: Find project ZIP
         run: |
           set -e
-
           ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
@@ -31,16 +30,13 @@ jobs:
             exit 1
           fi
 
-          echo "ZIP file found:"
-          echo "$ZIP_FILE"
-
+          echo "ZIP file found: $ZIP_FILE"
           mkdir -p project
           unzip -q "$ZIP_FILE" -d project
 
       - name: Locate Android project
         run: |
           set -e
-
           PROJECT_DIR=$(find project -type f -name "gradlew" | head -n 1 | xargs -r dirname)
 
           if [ -z "$PROJECT_DIR" ]; then
@@ -48,19 +44,15 @@ jobs:
             exit 1
           fi
 
-          echo "Android project:"
-          echo "$PROJECT_DIR"
-
+          echo "Android project: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
       - name: Make Gradle executable
-        run: |
-          chmod +x "$PROJECT_DIR/gradlew"
+        run: chmod +x "$PROJECT_DIR/gradlew"
 
       - name: Build Debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: |
-          ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
