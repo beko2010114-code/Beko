@@ -1,4 +1,4 @@
-name: Build Maktab Islami APK
+name: Build Maktab Islami
 
 on:
   workflow_dispatch:
