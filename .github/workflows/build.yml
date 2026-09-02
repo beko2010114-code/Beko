@@ -1,0 +1,104 @@
+name: Build Maktab Islami
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/maktab-5.3-final
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify ZIP file
+        run: |
+          set -e
+
+          ZIP_FILE="./Maktab-Islami-5.3-FINAL-AUDITED (1).zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: ZIP file not found:"
+            echo "$ZIP_FILE"
+            exit 1
+          fi
+
+          echo "ZIP file:"
+          ls -lh "$ZIP_FILE"
+
+          echo "Checking file type:"
+          file "$ZIP_FILE"
+
+          echo "Testing ZIP archive:"
+          unzip -t "$ZIP_FILE"
+
+      - name: Extract project ZIP
+        run: |
+          set -e
+
+          ZIP_FILE="./Maktab-Islami-5.3-FINAL-AUDITED (1).zip"
+
+          mkdir -p project
+          unzip -q "$ZIP_FILE" -d project
+
+          echo "ZIP extracted successfully."
+
+      - name: Locate Android project
+        run: |
+          set -e
+
+          PROJECT_DIR=$(find project -type f -name "gradlew" | head -n 1 | xargs -r dirname)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: gradlew was not found inside the ZIP."
+            echo "The ZIP may not contain a complete Android project."
+            exit 1
+          fi
+
+          echo "Android project found:"
+          echo "$PROJECT_DIR"
+
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Apply WebView offline fix
+        run: |
+          set -e
+
+          MAIN_ACTIVITY="$PROJECT_DIR/app/src/main/java/com/maktabislami/fiqh/MainActivity.java"
+
+          if [ ! -f "$MAIN_ACTIVITY" ]; then
+            echo "ERROR: MainActivity.java not found: $MAIN_ACTIVITY"
+            exit 1
+          fi
+
+          sed -i 's/setAllowUniversalAccessFromFileURLs(false)/setAllowUniversalAccessFromFileURLs(true)/; s/setAllowFileAccessFromFileURLs(false)/setAllowFileAccessFromFileURLs(true)/' "$MAIN_ACTIVITY"
+
+          echo "WebView settings after patch:"
+          grep -nE "setAllowUniversalAccessFromFileURLs|setAllowFileAccessFromFileURLs" "$MAIN_ACTIVITY"
+
+      - name: Make Gradle executable
+        run: |
+          chmod +x "$PROJECT_DIR/gradlew"
+
+      - name: Build Debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Maktab-Islami-debug-APK-WebView-Fixed
+          path: |
+            ${{ env.PROJECT_DIR }}/app/build/outputs/apk/**/*.apk
