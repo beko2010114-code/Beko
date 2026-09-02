@@ -71,6 +71,22 @@ jobs:
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
+      - name: Apply WebView offline fix
+        run: |
+          set -e
+
+          MAIN_ACTIVITY="$PROJECT_DIR/app/src/main/java/com/maktabislami/fiqh/MainActivity.java"
+
+          if [ ! -f "$MAIN_ACTIVITY" ]; then
+            echo "ERROR: MainActivity.java not found: $MAIN_ACTIVITY"
+            exit 1
+          fi
+
+          sed -i 's/setAllowUniversalAccessFromFileURLs(false)/setAllowUniversalAccessFromFileURLs(true)/; s/setAllowFileAccessFromFileURLs(false)/setAllowFileAccessFromFileURLs(true)/' "$MAIN_ACTIVITY"
+
+          echo "WebView settings after patch:"
+          grep -nE "setAllowUniversalAccessFromFileURLs|setAllowFileAccessFromFileURLs" "$MAIN_ACTIVITY"
+
       - name: Make Gradle executable
         run: |
           chmod +x "$PROJECT_DIR/gradlew"
@@ -83,6 +99,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Maktab-Islami-debug-APK
+          name: Maktab-Islami-debug-APK-WebView-Fixed
           path: |
             ${{ env.PROJECT_DIR }}/app/build/outputs/apk/**/*.apk
